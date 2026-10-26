@@ -240,7 +240,7 @@ def plot_scalar_polygons(ax,sites,scalar,cmap='inferno',vmin=None,vmax=None,line
 
 
 
-def plot_phase(phase,ax=None,contour_angles=[0,2*np.pi/3,4*np.pi/3],contour_phase_shift=0,linewidths=1,colors='black',**kwargs):
+def plot_phase(phase,ax=None,contour_angles=[0,2*np.pi/3,4*np.pi/3],contour_phase_shift=0,linewidths=1,colors='black',plot_image=True,**kwargs):
     """
     Plot a phase image with contour lines.
 
@@ -271,14 +271,18 @@ def plot_phase(phase,ax=None,contour_angles=[0,2*np.pi/3,4*np.pi/3],contour_phas
 
     if ax is None:
         fig,ax = plt.subplots(1,1,constrained_layout=True)
-    phasemap = ax.matshow(phase%(2*np.pi),cmap=cmocean.cm.phase,alpha=1,vmin=0,vmax=2*np.pi)
+    if plot_image:
+        phasemap = ax.matshow(phase%(2*np.pi),cmap=cmocean.cm.phase,alpha=1,vmin=0,vmax=2*np.pi)
     for angle in contour_angles:
         adj_phase = np.sin(contour_phase_shift+phase-angle)
         adj_phase[np.cos(contour_phase_shift+phase-angle)>0] = np.nan
         ax.contour(adj_phase,levels = [0],colors=colors,alpha=1, linewidths=linewidths,linestyles='solid',**kwargs)
-    return ax,phasemap
+    if plot_image:
+        return ax,phasemap
+    else:
+        return ax
 
-def plot_displaced_site(columns,displacements,scale,colors='angle',ax=None,cmap='hsv',linewidth=.2,shape=4,angleshift=0,disp_min=0,disp_max=np.inf,scale_power=0.5,style='triangle',arrow_width=None):
+def plot_displaced_site(columns,displacements,scale,colors='angle',ax=None,cmap='hsv',linewidth=.2,shape=4,angleshift=0,disp_min=0,disp_max=np.inf,scale_power=0.5,style='triangle',arrow_width=None,vector_kwargs=None):
     """
     Plot n displaced sites as colored triangles or arrows.
 
@@ -323,6 +327,9 @@ def plot_displaced_site(columns,displacements,scale,colors='angle',ax=None,cmap=
         shrunk as a whole. If None, 0.1 times the median arrow length is used;
         pass a value to keep arrows consistent between plots (e.g. with a
         separately plotted scale). Not used for triangles.
+    vector_kwargs : dict, optional
+        Extra keyword arguments for util.colormaps.vector_to_color when
+        colors='vector', e.g. dict(gamma=0.5, lightness=45, chroma=70).
 
     Returns
     -------
@@ -396,7 +403,7 @@ def plot_displaced_site(columns,displacements,scale,colors='angle',ax=None,cmap=
         # If disp_max is inf, use the max of the data
         max_mag = disp_max if disp_max != np.inf else np.max(mags) if len(mags) > 0 else 1.0
 
-        facecolors = vector_to_color(angles + angleshift, mags, method=method, center=center, max_mag=max_mag)
+        facecolors = vector_to_color(angles + angleshift, mags, method=method, center=center, max_mag=max_mag, **(vector_kwargs or {}))
 
     elif isinstance(colors, (str, tuple, list)) and is_color_like(colors):
         facecolors = to_rgba(colors)
@@ -459,7 +466,7 @@ def coarsening_marker(axis,coarsening_radius,position_frac=(0.95,.95),facecolor=
     return coarsening_marker
 
 
-def plot_color_wheel(cm,filename=None,dpi=150,transparent=True,n_points=256,r_inner=0.3,r_outer=0.8,s=1e0,angleshift=0):
+def plot_color_wheel(cm,filename=None,dpi=150,transparent=True,n_points=256,r_inner=0.3,r_outer=0.8,s=1e0,angleshift=0,vector_kwargs=None):
     """
     Plots a color wheel for the provided colormap or vector coloring method.
 
@@ -486,6 +493,10 @@ def plot_color_wheel(cm,filename=None,dpi=150,transparent=True,n_points=256,r_in
     angleshift : float, optional
         Angle shift (radians) applied to the colors, matching the angleshift
         argument of plot_displaced_site. Default 0.
+    vector_kwargs : dict, optional
+        Extra keyword arguments for util.colormaps.vector_to_color when cm is
+        a vector coloring string, matching the vector_kwargs argument of
+        plot_displaced_site.
 
     Notes
     -----
@@ -522,7 +533,7 @@ def plot_color_wheel(cm,filename=None,dpi=150,transparent=True,n_points=256,r_in
             magnitudes = r[r_filter]
             angles = theta[r_filter] + angleshift
             
-            c = vector_to_color(angles, magnitudes, method=method, center=center, max_mag=r_outer)
+            c = vector_to_color(angles, magnitudes, method=method, center=center, max_mag=r_outer, **(vector_kwargs or {}))
             
         else:
             # Try to get matplotlib colormap from string

@@ -105,12 +105,13 @@ def _fit_patch(args):
     return popt,perr,data_fits
 
 def fit_grating(grating, patch_size, step_size, guess,
-                chunksize=None,verbose=True,renormalize_patches=False, match_image_shape=True,store_full_results=False):
+                chunksize=None,verbose=True,renormalize_patches=False, match_image_shape=True,store_full_results=False,
+                parallel=True):
     """
     Fit 2D sinusoidal functions to patches of a grating image.
-    
-    Divides the input grating into patches and fits each patch with a 2D sinusoid
-    using parallel processing.
+
+    Divides the input grating into patches and fits each patch with a 2D sinusoid,
+    by default using parallel processing.
     
     Parameters
     ----------
@@ -132,7 +133,12 @@ def fit_grating(grating, patch_size, step_size, guess,
         Whether to interpolate results to match original image shape. Default is True. Assumes target shape is square.
     store_full_results : bool, optional
         Whether to return additional fitting results. Default is False.
-    
+    parallel : bool, optional
+        Whether to fit patches in a pool of worker processes. Set to False to fit
+        serially in the calling process, e.g. when already running inside a
+        multiprocessing worker, which cannot start processes of its own.
+        chunksize is ignored when False. Default is True.
+
     Returns
     -------
     amplitude : ndarray
@@ -171,15 +177,18 @@ def fit_grating(grating, patch_size, step_size, guess,
     npatches = patches.shape[0]
     if verbose:
         print(f'# of patches: {npatches}')
-    if chunksize == None:
-        chunksize = npatches//20
-        if verbose:
-            print(f'Using chunk size: {chunksize}')
+    if parallel:
+        if chunksize == None:
+            chunksize = npatches//20
+            if verbose:
+                print(f'Using chunk size: {chunksize}')
 
-    executor = ProcessPoolExecutor()
-    futures = executor.map(_fit_patch,[(patch,guess,mesh) for patch in patches],chunksize=chunksize)
-    # doing patch / grating.max() causes a huge hang before the multiprocess execution, so definitely don't do...
-    executor.shutdown()
+        executor = ProcessPoolExecutor()
+        futures = executor.map(_fit_patch,[(patch,guess,mesh) for patch in patches],chunksize=chunksize)
+        # doing patch / grating.max() causes a huge hang before the multiprocess execution, so definitely don't do...
+        executor.shutdown()
+    else:
+        futures = map(_fit_patch,[(patch,guess,mesh) for patch in patches])
 
     opts = np.zeros((npatches,4))
     errs = np.zeros((npatches,4))

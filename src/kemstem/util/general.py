@@ -76,6 +76,24 @@ def normalize_mean(data):
 
     return (data - data.mean()) / np.std(data)
 
+def wrap_angle(angle):
+    """
+    Wrap angles to the range [-pi, pi).
+
+    Parameters
+    ----------
+    angle : float or ndarray
+        Angle(s) in radians.
+
+    Returns
+    -------
+    wrapped : float or ndarray
+        The equivalent angle(s) in [-pi, pi). Due to floating point rounding,
+        inputs just below -pi may return pi.
+    """
+
+    return (angle + np.pi) % (2*np.pi) - np.pi
+
 def get_patch(image, p, patch_dimension):
     if patch_dimension % 2 == 0:
         raise ValueError('patch_dimension must be odd.')
